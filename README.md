@@ -46,6 +46,28 @@ TAGO_API_KEY=발급받은_공공데이터포털_인증키
 | [TAGO 버스노선정보](https://www.data.go.kr/data/15098529/openapi.do) | 노선 기본 정보, 순서대로 정차 정류장 조회 |
 | [TAGO 버스위치정보](https://www.data.go.kr/data/15098533/openapi.do) | 운행 중인 버스의 GPS 좌표 |
 
+## GitHub Actions 자동 배포
+
+`.github/workflows/deploy.yml`은 PR과 `main` 푸시에서 테스트와 Worker 빌드를 실행합니다. 테스트와 빌드가 모두 성공하면 `main` 푸시에서 Cloudflare Worker로 자동 배포합니다.
+
+1. [Cloudflare 대시보드](https://dash.cloudflare.com/)의 **Workers & Pages → Overview**에서 계정 ID를 복사합니다.
+2. [Cloudflare API Tokens](https://dash.cloudflare.com/profile/api-tokens)에서 토큰을 만들고 배포할 계정만 권한 범위에 선택합니다. Cloudflare 문서의 **Edit Cloudflare Workers** 권한을 사용합니다.
+3. GitHub 저장소 `pjmoo/cheongju-busstop`의 **Settings → Secrets and variables → Actions → New repository secret**에서 다음 네 값을 각각 등록합니다.
+
+| Secret 이름 | 넣을 값 |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | 방금 만든 Cloudflare API 토큰 |
+| `CLOUDFLARE_ACCOUNT_ID` | Cloudflare 계정 ID |
+| `TAGO_API_KEY` | `.env`에서 쓰는 TAGO 키 |
+| `KAKAO_JS_KEY` | `.env`에서 쓰는 카카오 JavaScript 키 |
+
+4. GitHub **Actions** 탭에서 `Test and deploy` 실행 결과를 확인합니다. 성공하면 Worker 주소가 `https://cheongju-busstop.<계정 서브도메인>.workers.dev` 형태로 생성됩니다.
+5. 그 Worker 주소를 카카오 개발자센터 앱의 JavaScript SDK 도메인 허용 목록에 추가합니다. 브라우저 주소에 표시된 `https://` 도메인을 등록합니다.
+
+Cloudflare가 아직 GitHub 저장소 연결을 요구하면 Workers & Pages에서 Worker 이름을 `cheongju-busstop`으로 만들어 저장소 `pjmoo/cheongju-busstop` 및 기본 `main` 브랜치에 연결합니다. 저장소의 `wrangler.jsonc`도 같은 이름을 사용합니다.
+
+Cloudflare 토큰, 계정 ID, TAGO 키와 카카오 키는 GitHub Actions Secrets에 저장합니다. `.env`를 GitHub에 올릴 필요는 없습니다. [Cloudflare 공식 Actions 배포 안내](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)
+
 청주는 [TAGO 실시간 연계 지역](https://tago.go.kr/v5/link/current_data.jsp)에 포함되어 있습니다. 서버의 도시 코드는 청주시 `33010`이며, 정류장·노선 ID는 TAGO가 반환한 `CJB...` 값을 그대로 사용합니다. 서로 다른 제공자의 ID를 변환하지 않습니다. 도착·노선·차량 정보 조회에는 서버가 도시 코드를 고정해 전달합니다. 주변 검색은 API가 반환한 도시 코드와 ID를 확인해 청주시 정류장만 표시합니다.
 
 ## 샘플과 실제 정보
@@ -99,7 +121,9 @@ server/api.mjs          TAGO API 어댑터, 청주 도시 필터와 응답 정�
 server/planner.mjs      실제 노선 정차 순서 기반 직행·1회 환승 비교
 server/demo.mjs         청주 샘플 데이터
 server/local.mjs        로컬 개발 서버 (0.0.0.0:3000)
-scripts/build.mjs       Sites/Cloudflare Worker용 빌드
+scripts/build.mjs       Cloudflare Worker용 빌드
+wrangler.jsonc          Worker 이름과 배포 파일 설정
+.github/workflows/      GitHub Actions 테스트·빌드·자동 배포
 tests/                 API·추천 방향·환승·시간·지도·UI 동작 검사
 ```
 
